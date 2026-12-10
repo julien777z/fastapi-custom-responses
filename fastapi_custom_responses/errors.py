@@ -140,7 +140,7 @@ class ErrorResponse(Exception):
 def format_field_location(loc: tuple[int | str, ...]) -> str:
     """Validation field location."""
 
-    field_loc = loc[1:] if loc and loc[0] in ("body", "query", "path", "header") else loc
+    field_loc = loc[1:] if loc and loc[0] in ("body", "query", "path", "header", "cookie") else loc
     field_parts = [str(part) for part in field_loc]
 
     if not field_parts:
