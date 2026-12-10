@@ -1,3 +1,4 @@
+import logging
 from http import HTTPStatus
 from inspect import Parameter, signature
 
@@ -66,6 +67,18 @@ class TestErrorEnvelope:
         }
 
         assert SECRET_TOKEN not in response.text
+
+    async def test_internal_validation_log_omits_input(
+        self, client: AsyncClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Test that a model failing to validate inside the app is logged with its traceback but not its input."""
+
+        with caplog.at_level(logging.ERROR, logger="fastapi_custom_responses.errors"):
+            await client.get("/invalid-model")
+
+        assert "missing" in caplog.text
+        assert "invalid_model_endpoint" in caplog.text
+        assert SECRET_TOKEN not in caplog.text
 
     def test_code_is_keyword_only(self) -> None:
         """Test that the error code can only be supplied by keyword."""

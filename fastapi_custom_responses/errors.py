@@ -1,5 +1,6 @@
 import json
 import logging
+import traceback
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from enum import StrEnum
 from http import HTTPStatus
@@ -191,6 +192,12 @@ def format_validation_errors(exc: RequestValidationError) -> str:
     return ". ".join(format_single_error(error) for error in errors)
 
 
+def validation_error_summary(errors: Iterable[ErrorDetails]) -> list[dict[str, object]]:
+    """Validation errors without the input each one rejected."""
+
+    return [{"loc": error["loc"], "type": error["type"], "msg": error["msg"]} for error in errors]
+
+
 def error_json_response(
     status_code: int, error: str, code: str | None, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
@@ -214,10 +221,7 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
     match exc:
         case RequestValidationError():
             # Each error's input can hold the whole request body, so it stays out of the log.
-            logger.warning(
-                "Validation error: %s",
-                [{"loc": error["loc"], "type": error["type"], "msg": error["msg"]} for error in exc.errors()],
-            )
+            logger.warning("Validation error: %s", validation_error_summary(exc.errors()))
 
             status_code = HTTPStatus.BAD_REQUEST
             error = format_validation_errors(exc)
@@ -237,9 +241,17 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
                 if isinstance(detail, str)
                 else json.dumps(jsonable_encoder(detail), ensure_ascii=False)
             )
+
             code = None
             headers = exc.headers
-        case ValueError() if not isinstance(exc, ValidationError):
+        case ValidationError():
+            # Pydantic's message repeats each rejected input, so only the summary and the frames are logged.
+            logger.error(
+                "Model validation failed: %s\n%s",
+                validation_error_summary(exc.errors()),
+                "".join(traceback.format_tb(exc.__traceback__)).rstrip(),
+            )
+        case ValueError():
             logger.exception(exc)
 
             status_code = HTTPStatus.BAD_REQUEST
