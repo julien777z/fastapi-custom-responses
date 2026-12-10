@@ -81,9 +81,11 @@ RAISED_ERROR_CASES: Final[dict[str, RaisedErrorCase]] = {
         expected_body=ErrorResponseModel(success=False, error="Not authenticated"),
     ),
     "http_exception_with_a_structured_detail": RaisedErrorCase(
-        build_exception=lambda: HTTPException(status_code=HTTPStatus.CONFLICT, detail={"reason": "taken"}),
+        build_exception=lambda: HTTPException(
+            status_code=HTTPStatus.CONFLICT, detail={"reason": "déjà pris"}
+        ),
         status_code=HTTPStatus.CONFLICT,
-        expected_body=ErrorResponseModel(success=False, error='{"reason": "taken"}'),
+        expected_body=ErrorResponseModel(success=False, error='{"reason": "déjà pris"}'),
     ),
     "value_error": RaisedErrorCase(
         build_exception=lambda: ValueError("Invalid value provided"),

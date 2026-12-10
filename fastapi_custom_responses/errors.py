@@ -232,7 +232,11 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
             status_code = exc.status_code
             # Starlette types detail as text, but FastAPI's subclass accepts any JSON-able value.
             detail = cast(object, exc.detail)
-            error = detail if isinstance(detail, str) else json.dumps(jsonable_encoder(detail))
+            error = (
+                detail
+                if isinstance(detail, str)
+                else json.dumps(jsonable_encoder(detail), ensure_ascii=False)
+            )
             code = None
             headers = exc.headers
         case ValueError() if not isinstance(exc, ValidationError):
