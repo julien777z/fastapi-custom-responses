@@ -123,7 +123,7 @@ Every error then normalizes into one JSON shape:
 |-----------|-------------|------|----------|
 | `ErrorResponse` | Custom (default `400`) | Yours, if you pass one | Uses the provided `error` message directly |
 | `RequestValidationError` | `400` | `validation_error` | Pydantic validation errors are converted to human-readable messages (see below) |
-| `HTTPException` | From exception | None | Uses the exception `detail`; also covers the `404` and `405` the router raises itself |
+| `HTTPException` | From exception | None | Uses the exception `detail`, rendered as JSON text when it is not a string; also covers the `404` and `405` the router raises itself |
 | `ValueError` | `400` | `invalid_value` | Uses `str(exc)` as the error message |
 | `ValidationError` (Pydantic) | `500` | `internal_error` | A model failed to validate inside your app; logged and reported generically so its details stay out of the body |
 | `Exception` (catch-all) | `500` | `internal_error` | Reports the status phrase so the exception stays out of the body |

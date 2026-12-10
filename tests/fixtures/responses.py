@@ -83,7 +83,7 @@ RAISED_ERROR_CASES: Final[dict[str, RaisedErrorCase]] = {
     "http_exception_with_a_structured_detail": RaisedErrorCase(
         build_exception=lambda: HTTPException(status_code=HTTPStatus.CONFLICT, detail={"reason": "taken"}),
         status_code=HTTPStatus.CONFLICT,
-        expected_body=ErrorResponseModel(success=False, error="{'reason': 'taken'}"),
+        expected_body=ErrorResponseModel(success=False, error='{"reason": "taken"}'),
     ),
     "value_error": RaisedErrorCase(
         build_exception=lambda: ValueError("Invalid value provided"),

@@ -1,10 +1,12 @@
+import json
 import logging
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from enum import StrEnum
 from http import HTTPStatus
-from typing import Final, Literal, Self
+from typing import Final, Literal, Self, cast
 
 from fastapi import Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
@@ -228,7 +230,9 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
             code = exc.code
         case HTTPException():
             status_code = exc.status_code
-            error = str(exc.detail)
+            # Starlette types detail as text, but FastAPI's subclass accepts any JSON-able value.
+            detail = cast(object, exc.detail)
+            error = detail if isinstance(detail, str) else json.dumps(jsonable_encoder(detail))
             code = None
             headers = exc.headers
         case ValueError() if not isinstance(exc, ValidationError):
