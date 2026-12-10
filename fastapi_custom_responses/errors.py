@@ -211,7 +211,11 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
 
     match exc:
         case RequestValidationError():
-            logger.warning("Validation error: %s", exc.errors())
+            # Each error's input can hold the whole request body, so it stays out of the log.
+            logger.warning(
+                "Validation error: %s",
+                [{"loc": error["loc"], "type": error["type"], "msg": error["msg"]} for error in exc.errors()],
+            )
 
             status_code = HTTPStatus.BAD_REQUEST
             error = format_validation_errors(exc)

@@ -1,3 +1,4 @@
+import logging
 from http import HTTPStatus
 
 import pytest
@@ -8,6 +9,7 @@ from fastapi_custom_responses import DefaultErrorCode
 from tests.fixtures.models import Color
 from tests.fixtures.responses import (
     SAMPLE_PAYLOAD,
+    SECRET_TOKEN,
     VALID_CONSTRAINED_PAYLOAD,
     VALUE_ERROR_PAYLOAD,
 )
@@ -30,6 +32,20 @@ class TestValidationErrors:
             "error": "Field 'email' is required",
             "code": DefaultErrorCode.VALIDATION_ERROR,
         }
+
+    async def test_log_omits_request_input(
+        self, client: AsyncClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Test that a rejected request is logged without the body it carried."""
+
+        payload = {**SAMPLE_PAYLOAD.model_dump(exclude={"email"}), "token": SECRET_TOKEN}
+
+        with caplog.at_level(logging.WARNING, logger="fastapi_custom_responses.errors"):
+            response = await client.post("/validate", json=payload)
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert "missing" in caplog.text
+        assert SECRET_TOKEN not in caplog.text
 
     async def test_wrong_type(self, client: AsyncClient) -> None:
         """Test that POST with wrong type returns 400 with human-readable message."""
