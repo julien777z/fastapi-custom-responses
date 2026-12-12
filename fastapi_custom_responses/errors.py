@@ -220,6 +220,7 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
 
     match exc:
         case RequestValidationError():
+            # Each error's input can hold the whole request body, so it stays out of the log.
             logger.warning("Validation error: %s", validation_error_summary(exc.errors()))
 
             status_code = HTTPStatus.BAD_REQUEST
@@ -233,6 +234,7 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
             code = exc.code
         case HTTPException():
             status_code = exc.status_code
+            # Starlette types detail as text, but FastAPI's subclass accepts any JSON-able value.
             detail = cast(object, exc.detail)
             error = (
                 detail
@@ -243,6 +245,7 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
             code = None
             headers = exc.headers
         case ValidationError():
+            # Pydantic's message repeats each rejected input, so only the summary and the frames are logged.
             logger.error(
                 "Model validation failed: %s\n%s",
                 validation_error_summary(exc.errors()),
