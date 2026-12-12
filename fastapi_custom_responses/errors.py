@@ -4,11 +4,11 @@ import traceback
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from enum import StrEnum
 from http import HTTPStatus
-from typing import Final, Literal, Self, cast
+from typing import Final, Literal, Self
 
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
+from fastapi.exceptions import RequestValidationError, ResponseValidationError, ValidationException
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
@@ -23,6 +23,9 @@ from fastapi_custom_responses.models.errors import (
 )
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+CAUSE_SEPARATOR: Final[str] = "\nThe above exception was the direct cause of the following exception:\n\n"
+CONTEXT_SEPARATOR: Final[str] = "\nDuring handling of the above exception, another exception occurred:\n\n"
 
 SIMPLE_TYPE_MESSAGES: Final[dict[str, str]] = {
     "missing": "is required",
@@ -201,6 +204,49 @@ def validation_error_summary(errors: Iterable[ErrorDetails]) -> list[ValidationE
     ]
 
 
+def format_exception_without_input(exc: BaseException) -> str:
+    """One exception's traceback without the input a validation error rejected."""
+
+    match exc:
+        case ValidationError():
+            message = f"{exc.title}: {validation_error_summary(exc.errors())}"
+        case ValidationException():
+            message = str(validation_error_summary(exc.errors()))
+        case _:
+            return "".join(traceback.format_exception(exc, chain=False))
+
+    header = "Traceback (most recent call last):\n" if exc.__traceback__ else ""
+    frames = "".join(traceback.format_tb(exc.__traceback__))
+    notes = "".join(f"{note}\n" for note in getattr(exc, "__notes__", ()))
+
+    return f"{header}{frames}{type(exc).__qualname__}: {message}\n{notes}"
+
+
+def format_exception_chain_without_input(exc: BaseException) -> str:
+    """Exception chain traceback without the input any validation error in it rejected."""
+
+    sections = [format_exception_without_input(exc)]
+    seen = {id(exc)}
+    link = exc
+
+    while True:
+        if link.__cause__ is not None:
+            chained, separator = link.__cause__, CAUSE_SEPARATOR
+        elif link.__context__ is not None and not link.__suppress_context__:
+            chained, separator = link.__context__, CONTEXT_SEPARATOR
+        else:
+            break
+
+        if id(chained) in seen:
+            break
+
+        seen.add(id(chained))
+        sections += [separator, format_exception_without_input(chained)]
+        link = chained
+
+    return "".join(reversed(sections)).rstrip()
+
+
 def error_json_response(
     status_code: int, error: str, code: str | None, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
@@ -238,22 +284,14 @@ async def exception_handler(_: Request, exc: Exception) -> JSONResponse:
         case HTTPException():
             status_code = exc.status_code
             # Starlette types detail as text, but FastAPI's subclass accepts any JSON-able value.
-            detail = cast(object, exc.detail)
-            error = (
-                detail
-                if isinstance(detail, str)
-                else json.dumps(jsonable_encoder(detail), ensure_ascii=False)
-            )
+            detail = jsonable_encoder(exc.detail)
+            error = detail if isinstance(detail, str) else json.dumps(detail, ensure_ascii=False)
 
             code = None
             headers = exc.headers
-        case ValidationError():
-            # Pydantic's message repeats each rejected input, so only the summary and the frames are logged.
-            logger.error(
-                "Model validation failed: %s\n%s",
-                validation_error_summary(exc.errors()),
-                "".join(traceback.format_tb(exc.__traceback__)).rstrip(),
-            )
+        case ValidationError() | ResponseValidationError():
+            # Pydantic's and FastAPI's validation messages repeat each rejected input.
+            logger.error("Model validation failed:\n%s", format_exception_chain_without_input(exc))
         case ValueError():
             logger.exception(exc)
 
@@ -273,6 +311,7 @@ EXCEPTION_HANDLERS: Final[
     for exception_type in (
         HTTPException,
         RequestValidationError,
+        ResponseValidationError,
         ValidationError,
         ValueError,
         ErrorResponse,

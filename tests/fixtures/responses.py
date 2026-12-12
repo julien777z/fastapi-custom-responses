@@ -3,6 +3,7 @@ from typing import Final, Literal
 
 import pytest
 from fastapi import FastAPI, HTTPException
+from pydantic import ValidationError
 
 from fastapi_custom_responses import (
     EXCEPTION_HANDLERS,
@@ -26,6 +27,8 @@ from tests.fixtures.models import (
 )
 
 SECRET_TOKEN: Final[str] = "sk-live-must-never-reach-the-wire"
+
+FALLBACK_NOTE: Final[str] = "Trying the constrained payload instead"
 
 SAMPLE_PAYLOAD: Final[ValidationPayload] = ValidationPayload(name="Alice", age=30, email="alice@example.com")
 
@@ -155,6 +158,24 @@ def app() -> FastAPI:
         ValidationPayload.model_validate({"token": SECRET_TOKEN})
 
         return SuccessResponse(success=True)
+
+    @app.get("/invalid-model-fallback")
+    async def invalid_model_fallback_endpoint() -> SuccessResponse:
+        try:
+            ValidationPayload.model_validate({"token": SECRET_TOKEN})
+        except ValidationError as exc:
+            exc.add_note(FALLBACK_NOTE)
+
+            try:
+                ConstrainedPayload.model_validate({"token": SECRET_TOKEN})
+            except ValidationError as fallback_exc:
+                raise fallback_exc from exc
+
+        return SuccessResponse(success=True)
+
+    @app.get("/invalid-response", response_model=ValidationPayload)
+    async def invalid_response_endpoint() -> dict[str, str]:
+        return {"token": SECRET_TOKEN}
 
     @app.get("/raise/{case_name}")
     async def raise_error_endpoint(case_name: str) -> None:

@@ -16,3 +16,11 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture
+async def raising_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """Async HTTP client that raises any exception the app passes on to the server."""
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client

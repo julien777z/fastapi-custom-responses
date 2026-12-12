@@ -11,6 +11,7 @@ from fastapi_custom_responses import (
 )
 from tests.fixtures.models import RaisedErrorCase
 from tests.fixtures.responses import (
+    FALLBACK_NOTE,
     RAISED_ERROR_CASES,
     SECRET_TOKEN,
 )
@@ -68,16 +69,32 @@ class TestErrorEnvelope:
 
         assert SECRET_TOKEN not in response.text
 
+    @pytest.mark.parametrize(
+        ("path", "expected_fragments"),
+        [
+            ("/invalid-model", ["missing", "invalid_model_endpoint"]),
+            ("/invalid-model-fallback", ["ValidationPayload", FALLBACK_NOTE, "ConstrainedPayload"]),
+            ("/invalid-response", ["ResponseValidationError", "missing"]),
+        ],
+        ids=["model", "chained_models", "response"],
+    )
     async def test_internal_validation_log_omits_input(
-        self, client: AsyncClient, caplog: pytest.LogCaptureFixture
+        self,
+        raising_client: AsyncClient,
+        caplog: pytest.LogCaptureFixture,
+        path: str,
+        expected_fragments: list[str],
     ) -> None:
-        """Test that a model failing to validate inside the app is logged with its traceback but not its input."""
+        """Test that a failed validation inside the app is handled and logged with its traceback chain but not its input."""
 
         with caplog.at_level(logging.ERROR, logger="fastapi_custom_responses.errors"):
-            await client.get("/invalid-model")
+            response = await raising_client.get(path)
 
-        assert "missing" in caplog.text
-        assert "invalid_model_endpoint" in caplog.text
+        assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+
+        for fragment in expected_fragments:
+            assert fragment in caplog.text
+
         assert SECRET_TOKEN not in caplog.text
 
     def test_code_is_keyword_only(self) -> None:
