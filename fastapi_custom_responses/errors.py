@@ -19,6 +19,7 @@ from fastapi_custom_responses.models.errors import (
     DefaultErrorCode,
     ErrorCode,
     ErrorResponseModel,
+    ValidationErrorSummary,
 )
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -192,10 +193,12 @@ def format_validation_errors(exc: RequestValidationError) -> str:
     return ". ".join(format_single_error(error) for error in errors)
 
 
-def validation_error_summary(errors: Iterable[ErrorDetails]) -> list[dict[str, object]]:
+def validation_error_summary(errors: Iterable[ErrorDetails]) -> list[ValidationErrorSummary]:
     """Validation errors without the input each one rejected."""
 
-    return [{"loc": error["loc"], "type": error["type"], "msg": error["msg"]} for error in errors]
+    return [
+        ValidationErrorSummary(loc=error["loc"], type=error["type"], msg=error["msg"]) for error in errors
+    ]
 
 
 def error_json_response(

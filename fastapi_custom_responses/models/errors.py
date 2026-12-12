@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from enum import StrEnum
 from http import HTTPStatus
-from typing import Literal, Protocol, Self, runtime_checkable
+from typing import Literal, Protocol, Self, TypedDict, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -48,6 +48,14 @@ class ErrorResponseModel[CodeT: str](BaseModel):
     success: Literal[False]
     error: str
     code: CodeT | None = None
+
+
+class ValidationErrorSummary(TypedDict):
+    """A validation error without the input it rejected."""
+
+    loc: tuple[int | str, ...]
+    type: str
+    msg: str
 
 
 class ConstraintRule(BaseModel):
