@@ -204,6 +204,17 @@ def validation_error_summary(errors: Iterable[ErrorDetails]) -> list[ValidationE
     ]
 
 
+def format_endpoint_location(exc: ValidationException) -> str:
+    """Endpoint a FastAPI validation error came from, laid out as FastAPI lays it out."""
+
+    if not (exc.endpoint_file and exc.endpoint_line and exc.endpoint_function):
+        return f"\n  Endpoint: {exc.endpoint_path}" if exc.endpoint_path else ""
+
+    location = f'\n  File "{exc.endpoint_file}", line {exc.endpoint_line}, in {exc.endpoint_function}'
+
+    return f"{location}\n    {exc.endpoint_path}" if exc.endpoint_path else location
+
+
 def format_exception_without_input(exc: BaseException) -> str:
     """One exception's traceback without the input a validation error rejected."""
 
@@ -211,7 +222,7 @@ def format_exception_without_input(exc: BaseException) -> str:
         case ValidationError():
             message = f"{exc.title}: {validation_error_summary(exc.errors())}"
         case ValidationException():
-            message = str(validation_error_summary(exc.errors()))
+            message = f"{validation_error_summary(exc.errors())}{format_endpoint_location(exc)}"
         case _:
             return "".join(traceback.format_exception(exc, chain=False))
 

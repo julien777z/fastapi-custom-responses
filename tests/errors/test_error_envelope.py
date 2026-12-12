@@ -74,7 +74,7 @@ class TestErrorEnvelope:
         [
             ("/invalid-model", ["missing", "invalid_model_endpoint"]),
             ("/invalid-model-fallback", ["ValidationPayload", FALLBACK_NOTE, "ConstrainedPayload"]),
-            ("/invalid-response", ["ResponseValidationError", "missing"]),
+            ("/invalid-response", ["ResponseValidationError", "missing", "invalid_response_endpoint"]),
         ],
         ids=["model", "chained_models", "response"],
     )
